@@ -1,0 +1,8 @@
+name: duckduckgo-search
+url: https://duckduckgo.com
+max_steps: 10
+reset_before: true
+goal: |
+  Type "xfce desktop" into the DuckDuckGo search box and press Enter.
+assertions:
+  - Search results for "xfce desktop" are visible on the page.

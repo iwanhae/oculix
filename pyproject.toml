@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "oculix"
+version = "0.1.0"
+description = "Vision-driven desktop and browser automation agent for MCP and E2E testing over xfce-novnc"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27.0",
+    "mcp>=2.0.0",
+    "pillow>=10.4.0",
+    "pydantic>=2.8.0",
+    "pyyaml>=6.0.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[project.scripts]
+oculix = "oculix.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/oculix"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
