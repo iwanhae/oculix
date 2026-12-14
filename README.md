@@ -1,6 +1,8 @@
 # Oculix
 
-Vision-driven desktop and browser automation agent for **MCP** (OpenCode, Claude Code, etc.) and **E2E testing**, powered by `xfce-novnc`.
+Vision-driven desktop and browser automation agent for **MCP** (OpenCode, Claude Code, etc.) and **E2E testing**, powered by [`xfce-novnc`](https://git.iwanhae.kr/wan/xfce-novnc).
+
+The current behavior and the contract with that image are specified in [docs/SPEC.md](docs/SPEC.md).
 
 ## How it works
 
