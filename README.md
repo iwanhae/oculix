@@ -5,6 +5,7 @@ Vision-driven desktop and browser automation agent for **MCP** (OpenCode, Claude
 ## How it works
 
 - **Inside the container (`xfce-novnc`):** Captures the X11 root window (`DISPLAY=:1`) directly via `libX11` `XGetImage` and executes mouse/keyboard actions via `xdotool`.
+- **Resilience:** Transient VLM failures (network faults, 408/409/429/5xx, malformed action JSON) are retried up to 3 times with exponential backoff. A run that still fails reports the cause in its result (`error`, `vlm_retry_log`) instead of raising an opaque exception.
 - **Human observation (`noVNC`):** Port `6080` stays open so a human can watch or intervene live at `http://localhost:6080/vnc.html`.
 - **Entry points:**
   - `oculix mcp`: MCP stdio server (`MCPServer`) exposing `run_task`, `desktop_screenshot`, `desktop_action`, `get_live_view_url`, and `reset_desktop`.

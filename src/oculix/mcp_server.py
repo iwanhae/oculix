@@ -12,7 +12,7 @@ from mcp.server.mcpserver import MCPServer
 from oculix.actions import Action, ActionType
 from oculix.agent import AgentLoop
 from oculix.desktop import DockerDesktop
-from oculix.vlm import create_vlm_client
+from oculix.vlm import create_vlm_client, describe_error
 
 
 def build_desktop_from_env() -> DockerDesktop:
@@ -22,6 +22,24 @@ def build_desktop_from_env() -> DockerDesktop:
         novnc_port=int(os.environ.get("OCULIX_PORT", "6080")),
         resolution=os.environ.get("OCULIX_RESOLUTION", "1280x800"),
     )
+
+
+def _error_result(goal: str, desktop: DockerDesktop, exc: Exception) -> dict:
+    """Build a failed run result from an exception, keeping the RunResult.to_dict() shape."""
+    message = describe_error(exc)
+    return {
+        "goal": goal,
+        "passed": False,
+        "summary": f"Task aborted: {message}",
+        "steps_count": 0,
+        "steps": [],
+        "artifact_dir": None,
+        "live_view_url": desktop.live_view_url,
+        "duration_sec": 0.0,
+        "error": message,
+        "vlm_retries": 0,
+        "vlm_retry_log": [],
+    }
 
 
 def create_mcp_server() -> MCPServer:
@@ -34,16 +52,24 @@ def create_mcp_server() -> MCPServer:
         assertions: list[str] | None = None,
         max_steps: int = 20,
     ) -> dict:
-        """Run an autonomous VLM-driven desktop/browser task inside the xfce-novnc container."""
+        """Run an autonomous VLM-driven desktop/browser task inside the xfce-novnc container.
+
+        Failures are reported in the result (``passed: false`` plus an ``error`` message)
+        rather than raised, because MCP clients often drop exception text.
+        """
         desktop = build_desktop_from_env()
-        vlm = create_vlm_client()
-        loop = AgentLoop(desktop=desktop, vlm=vlm)
-        result = loop.run(
-            goal=goal,
-            start_url=url,
-            assertions=assertions,
-            max_steps=max_steps,
-        )
+        try:
+            vlm = create_vlm_client()
+            loop = AgentLoop(desktop=desktop, vlm=vlm)
+            result = loop.run(
+                goal=goal,
+                start_url=url,
+                assertions=assertions,
+                max_steps=max_steps,
+            )
+        except Exception as exc:
+            # Report setup, desktop and container failures to the caller instead of raising.
+            return _error_result(goal, desktop, exc)
         return result.to_dict()
 
     @mcp.tool()

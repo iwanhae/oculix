@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import httpx
+from pydantic import ValidationError
 
 from oculix.actions import Action
 
@@ -77,6 +78,34 @@ def extract_json_object(text: str) -> dict:
         if start != -1 and end != -1 and end > start:
             cleaned = cleaned[start : end + 1]
     return json.loads(cleaned)
+
+
+def is_transient_vlm_error(exc: BaseException) -> bool:
+    """Return True for VLM failures a retry can plausibly fix.
+
+    Covers network faults, rate limits and upstream provider errors (408/409/429/5xx),
+    and model output that is not a valid action JSON.
+    """
+    if isinstance(exc, httpx.TransportError):
+        return True
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        return status in (408, 409, 429) or status >= 500
+    return isinstance(exc, (json.JSONDecodeError, ValidationError))
+
+
+def describe_error(exc: BaseException) -> str:
+    """Describe a failure for reports and tool results.
+
+    Never includes request URLs, which can carry API keys (e.g. Gemini's ``key`` query parameter).
+    """
+    if isinstance(exc, httpx.HTTPStatusError):
+        body = " ".join(exc.response.text.split())
+        return f"HTTP {exc.response.status_code}: {body[:500]}" if body else f"HTTP {exc.response.status_code}"
+    detail = f"{type(exc).__name__}: {exc}"
+    if isinstance(exc, json.JSONDecodeError) and exc.doc:
+        detail += f" | model output started with: {exc.doc[:200]!r}"
+    return detail
 
 
 def _build_turn_prompt(
@@ -320,7 +349,7 @@ def reasoning_from_env() -> dict | None:
     raw = (os.environ.get("OCULIX_REASONING") or "").strip()
     if not raw:
         return None
-    if raw.startswith("{"):
+    if raw[0] in "{[":
         value = json.loads(raw)
         if not isinstance(value, dict):
             raise ValueError("OCULIX_REASONING must be a JSON object or an effort level such as 'none'")
